@@ -28,12 +28,24 @@ function readPosts(botDir: string): string[] {
     }
     urls.push(entry);
   }
+  if (urls.length < 1 || urls.length > 4) {
+    throw new Error(`POSTS.json must hold 1 to 4 posts, found ${urls.length}`);
+  }
   return urls;
 }
 
-function checkPost(url: string): PostCheck {
+function parseHandle(url: string): string | null {
+  const match = /^https:\/\/(?:x\.com|twitter\.com)\/([^/]+)\/status\/[0-9]+$/.exec(url);
+  return match ? match[1] : null;
+}
+
+function checkPost(url: string, firstHandle: string | null): PostCheck {
   if (!POST_PATTERN.test(url)) {
     return { url, valid: false, reason: "not an x.com/twitter.com status URL" };
+  }
+  const handle = parseHandle(url);
+  if (firstHandle !== null && handle !== firstHandle) {
+    return { url, valid: false, reason: "different X account" };
   }
   return { url, valid: true, reason: "ok" };
 }
@@ -44,7 +56,8 @@ function main(): void {
   mkdirSync(outDir, { recursive: true });
   try {
     const urls = readPosts(botDir);
-    const checks = urls.map(checkPost);
+    const firstHandle = parseHandle(urls[0]);
+    const checks = urls.map((url) => checkPost(url, firstHandle));
     const valid = checks.filter((c) => c.valid);
     const invalid = checks.filter((c) => !c.valid);
     const report = {
